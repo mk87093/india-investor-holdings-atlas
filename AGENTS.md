@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Market data is fetched server-side: shareholding/quarterly results scraped from screener.in public pages (`src/lib/screener.server.ts`, low concurrency + 429 retry, in-memory cache), price/result dates from Yahoo Finance's unofficial API (`src/lib/yahoo.server.ts`). Why: no keyed provider available; both are free but rate-limited and may block.
-- The `stocks` table remains the source for holdings, stock details and scheduled refreshes; scanner universes must use a bundled NSE fallback plus best-effort exchange refresh and never require the table. Why: scanners should continue when the hosted database is unavailable.
+- The `stocks` table remains the source for holdings, stock details and scheduled refreshes; scanners use bundled NSE/F&O lists, best-effort exchange refresh, local sector labels and a shared Asia/Kolkata session check, never the table or an earlier quote snapshot. Why: scanners must keep working without the database and must not present stale signals.
 - All scanner pages render breadth through ScannerNav; cash screening and breadth share a cached, in-flight-coalesced quote snapshot, with breadth computed before momentum filters and missing quote coverage explicit. Why: consistent counts without duplicate full-universe provider requests.
 - Dashboard navigation is mounted once in the root layout above Outlet, with all section links visible and exact active states. Why: every selected section keeps the same navigation above its data.
 - Reversal presentation lives in ReversalBoard, with sector labels from local scanner metadata; preserve the existing F&O scan and ranking logic. Why: database outages must not block scan presentation or change its signals.

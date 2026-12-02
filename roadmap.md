@@ -14,4 +14,4 @@
 - [x] Shared dashboard navigation for holdings, results, monthly flows and all three scanners; verify selected data opens below
 - [x] Add market news with Indian, global, commodity, crypto, RBI and Fed sections and reliable sources
 - [x] Verify live news, category/source filters, refresh and navigation
-- [ ] Make Reversal, 3 Candle and Cash scanners independent of the database, show only newly fetched quotes, and clearly report live-feed failures
+- [x] Make Reversal, 3 Candle and Cash scanners independent of the database, show only newly fetched quotes, and clearly report live-feed failures

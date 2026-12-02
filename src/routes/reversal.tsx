@@ -1,13 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReversalScene } from "@/components/scanners/ReversalScene";
-import { supabase } from "@/integrations/supabase/client";
 import { ScannerNav } from "@/components/scanners/ScannerNav";
 import { useFnoScan } from "@/components/scanners/useFnoScan";
 import { useMemo } from "react";
 import { rankReversals } from "@/lib/reversal-layout";
+import { SCANNER_SECTOR_BY_SYMBOL } from "@/lib/scanner-sector-map";
 
 export const Route = createFileRoute("/reversal")({
   head: () => ({
@@ -25,20 +24,6 @@ export const Route = createFileRoute("/reversal")({
 
 function Page() {
   const { data, busy, scan } = useFnoScan();
-  const { data: sectors = {} } = useQuery({
-    queryKey: ["reversal-sectors"],
-    staleTime: 60 * 60 * 1000,
-    queryFn: async () => {
-      const result: Record<string, string> = {};
-      for (let from = 0; ; from += 1000) {
-        const { data: rows, error } = await supabase.from("stocks").select("symbol,sector").order("symbol").range(from, from + 999);
-        if (error) throw error;
-        for (const row of rows ?? []) if (row.sector) result[row.symbol] = row.sector;
-        if (!rows || rows.length < 1000) break;
-      }
-      return result;
-    },
-  });
   const s = data?.stocks ?? [];
   const up = useMemo(() => rankReversals(data?.stocks ?? [], true), [data]);
   const dn = useMemo(() => rankReversals(data?.stocks ?? [], false), [data]);
@@ -54,7 +39,7 @@ function Page() {
 
       </div>
       {data?.error && <p className="rounded-md border border-loss/50 bg-loss/10 p-3 text-sm">{data.error}</p>}
-      {s.length > 0 && <ReversalScene up={up} down={dn} sectors={sectors} />}
+      {s.length > 0 && <ReversalScene up={up} down={dn} sectors={SCANNER_SECTOR_BY_SYMBOL} />}
       {!data && <p className="text-sm text-muted-foreground">Scanning ~200 F&O stocks...</p>}
     </div></main>
   );

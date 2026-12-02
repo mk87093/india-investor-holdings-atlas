@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { isCurrentNseSession, isNseMarketOpen, scannerUnavailableMessage } from "@/lib/scanner-market";
+import { BUNDLED_NSE_FNO_SYMBOLS } from "@/lib/scanner-fno-universe";
+import { BUNDLED_NSE_EQUITY_SYMBOLS } from "@/lib/scanner-universe";
+import { partitionScannerUniverse } from "@/lib/scanner.server";
+
+describe("NSE live scanner session", () => {
+  it("opens from 09:15 until 15:30 IST on weekdays", () => {
+    expect(isNseMarketOpen(new Date("2026-12-02T03:45:00.000Z"))).toBe(true);
+    expect(isNseMarketOpen(new Date("2026-12-02T09:59:00.000Z"))).toBe(true);
+    expect(isNseMarketOpen(new Date("2026-12-02T10:00:00.000Z"))).toBe(false);
+  });
+
+  it("does not show results outside weekday market hours", () => {
+    expect(isNseMarketOpen(new Date("2026-12-02T03:44:00.000Z"))).toBe(false);
+    expect(isNseMarketOpen(new Date("2026-12-05T05:00:00.000Z"))).toBe(false);
+    expect(scannerUnavailableMessage(new Date("2026-12-02T10:00:00.000Z"))).toContain("market is closed");
+  });
+
+  it("accepts only quotes from the current India trading date", () => {
+    const now = new Date("2026-12-02T05:00:00.000Z");
+    expect(isCurrentNseSession(Date.parse("2026-12-02T04:55:00.000Z") / 1000, now)).toBe(true);
+    expect(isCurrentNseSession(Date.parse("2026-12-01T10:00:00.000Z") / 1000, now)).toBe(false);
+    expect(isCurrentNseSession(0, now)).toBe(false);
+  });
+
+  it("partitions a bundled NSE list without needing a database", () => {
+    expect(BUNDLED_NSE_EQUITY_SYMBOLS).toHaveLength(2640);
+    expect(BUNDLED_NSE_FNO_SYMBOLS).toHaveLength(218);
+    const universe = partitionScannerUniverse(["CASH", "FNO"], ["FNO", "NEWFNO"]);
+    expect(universe).toEqual({ symbols: ["CASH"], fnoSymbols: ["FNO", "NEWFNO"], fnoCount: 2 });
+  });
+});

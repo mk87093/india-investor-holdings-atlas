@@ -1,9 +1,17 @@
 import { marketBreadth } from "./breadth";
 import { loadUniverse } from "./scanner.server";
 import { fetchQuotesRaw } from "./yahoo.server";
+import { isCurrentNseSession, isNseMarketOpen, scannerUnavailableMessage } from "./scanner-market";
 
 async function buildSnapshot() {
   const universe = await loadUniverse();
+  const startedAt = new Date();
+  if (!isNseMarketOpen(startedAt)) {
+    return {
+      fno: marketBreadth(universe.fnoSymbols, []), cash: marketBreadth(universe.symbols, []),
+      cashQuotes: [], fnoExcluded: universe.fnoCount, at: startedAt.toISOString(), error: scannerUnavailableMessage(startedAt),
+    };
+  }
   const symbols = [...universe.fnoSymbols, ...universe.symbols];
   const batches: string[][] = [];
   for (let i = 0; i < symbols.length; i += 150) batches.push(symbols.slice(i, i + 150));
@@ -17,24 +25,26 @@ async function buildSnapshot() {
       catch (error) { console.error("Market quote batch unavailable", error); }
     }
   }));
-  const fno = marketBreadth(universe.fnoSymbols, quotes);
-  const cash = marketBreadth(universe.symbols, quotes);
+  const completedAt = new Date();
+  const freshQuotes = isNseMarketOpen(completedAt)
+    ? quotes.filter((quote) => isCurrentNseSession(Number(quote.regularMarketTime), completedAt))
+    : [];
+  const fno = marketBreadth(universe.fnoSymbols, freshQuotes);
+  const cash = marketBreadth(universe.symbols, freshQuotes);
   const cashMembers = new Set(universe.symbols);
   return {
-    fno, cash, cashQuotes: quotes.filter((q) => cashMembers.has(String(q.symbol).replace(/\.NS$/, ""))),
-    fnoExcluded: universe.fnoCount, at: new Date().toISOString(),
-    error: fno.covered + cash.covered === 0 ? "Market data unavailable. Please try again shortly." : null,
+    fno, cash, cashQuotes: freshQuotes.filter((quote) => cashMembers.has(String(quote.symbol).replace(/\.NS$/, ""))),
+    fnoExcluded: universe.fnoCount, at: completedAt.toISOString(),
+    error: freshQuotes.length === 0 ? scannerUnavailableMessage(completedAt) : null,
   };
 }
 
 type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;
-let cached: { data: Snapshot; at: number } | null = null;
 let pending: Promise<Snapshot> | null = null;
 
 export async function quoteSnapshot(): Promise<Snapshot> {
-  if (cached && Date.now() - cached.at < 50_000) return cached.data;
   if (pending) return pending;
-  pending = buildSnapshot().then((data) => { cached = { data, at: Date.now() }; return data; });
+  pending = buildSnapshot();
   try { return await pending; }
   finally { pending = null; }
 }

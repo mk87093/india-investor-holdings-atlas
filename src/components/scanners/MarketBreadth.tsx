@@ -25,7 +25,8 @@ function BreadthPanel({ title, data }: { title: string; data: Breadth | null | u
 
 export function MarketBreadth() {
   const fetchBreadth = useServerFn(getMarketBreadth);
-  const { data, isFetching, isError, refetch } = useQuery({ queryKey: ["market-breadth"], queryFn: () => fetchBreadth(), staleTime: 50_000, refetchInterval: 60_000 });
+  const { data, isFetching, isError, refetch } = useQuery({ queryKey: ["market-breadth"], queryFn: () => fetchBreadth(), staleTime: 0, refetchInterval: 60_000 });
+  const visibleData = isFetching || isError || data?.error ? null : data;
   return (
     <div className="mb-5 border-y border-border py-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -33,8 +34,8 @@ export function MarketBreadth() {
         <Button variant="ghost" size="sm" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh market breadth"><RefreshCw className={isFetching ? "animate-spin motion-reduce:animate-none" : ""} />{isFetching ? "Updating" : "Refresh"}</Button>
       </div>
       <div className="grid gap-5 md:grid-cols-2">
-        <BreadthPanel title="F&O Market Breadth" data={data?.fno} />
-        <BreadthPanel title="Cash Market Breadth · Non-F&O" data={data?.cash} />
+        <BreadthPanel title="F&O Market Breadth" data={visibleData?.fno} />
+        <BreadthPanel title="Cash Market Breadth · Non-F&O" data={visibleData?.cash} />
       </div>
       {(data?.error || isError) && <p role="status" className="mt-3 text-xs text-loss">{data?.error ?? "Market breadth unavailable. Please try again shortly."}</p>}
     </div>

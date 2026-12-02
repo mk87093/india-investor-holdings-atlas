@@ -33,20 +33,26 @@ export async function yget(path: string, ttlMs = TTL): Promise<any> {
 
 export const ySym = (sym: string) => `${sym}.NS`;
 
-// Raw quote rows, cached 50s (used by the live scanner).
-const rawCache = new Map<string, { at: number; data: any[] }>();
+// Reuse only an in-flight batch; completed quote responses are never served again.
+const rawInFlight = new Map<string, Promise<any[]>>();
 export async function fetchQuotesRaw(symbols: string[]): Promise<any[]> {
   const key = symbols.join(",");
-  const hit = rawCache.get(key);
-  if (hit && Date.now() - hit.at < 50_000) return hit.data;
-  const s = await getSession();
-  const url = `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.map(ySym).join(","))}&crumb=${encodeURIComponent(s.crumb)}`;
-  const r = await fetch(url, { headers: { "User-Agent": UA, Cookie: s.cookie } });
-  if (r.status === 401 || r.status === 403) { session = null; throw new Error("Yahoo auth"); }
-  if (!r.ok) throw new Error(`Yahoo quote failed [${r.status}]`);
-  const data = (await r.json())?.quoteResponse?.result ?? [];
-  rawCache.set(key, { at: Date.now(), data });
-  return data;
+  const existing = rawInFlight.get(key);
+  if (existing) return existing;
+  const request = (async () => {
+    const s = await getSession();
+    const url = `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.map(ySym).join(","))}&crumb=${encodeURIComponent(s.crumb)}`;
+    const r = await fetch(url, { headers: { "User-Agent": UA, Cookie: s.cookie } });
+    if (r.status === 401 || r.status === 403) { session = null; throw new Error("Yahoo auth"); }
+    if (!r.ok) throw new Error(`Yahoo quote failed [${r.status}]`);
+    return (await r.json())?.quoteResponse?.result ?? [];
+  })();
+  rawInFlight.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (rawInFlight.get(key) === request) rawInFlight.delete(key);
+  }
 }
 const n = (v: any): number | null => (v && typeof v.raw === "number" ? v.raw : typeof v === "number" ? v : null);
 

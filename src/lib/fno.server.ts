@@ -1,21 +1,13 @@
 import { lastDay, mithunSignals, type Candle } from "./breakout";
 import type { FnoRow } from "./fno.functions";
+import { loadUniverse } from "./scanner.server";
+import { isCurrentNseSession, isNseMarketOpen, scannerUnavailableMessage } from "./scanner-market";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
-let syms: { list: string[]; at: number } | null = null;
-let cache: { data: { stocks: FnoRow[]; scanned: number; total: number; at: string }; at: number } | null = null;
-const INDICES = new Set(["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "SYMBOL"]);
+type FnoScanResult = { stocks: FnoRow[]; scanned: number; total: number; at: string; error: string | null };
+let pendingScan: Promise<FnoScanResult> | null = null;
 
-async function fnoSymbols() {
-  if (syms && Date.now() - syms.at < 6 * 3600_000) return syms.list;
-  const r = await fetch("https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv", { headers: { "User-Agent": UA } });
-  if (!r.ok) throw new Error("fno list " + r.status);
-  const list = [...new Set((await r.text()).split("\n").map((l) => l.split(",")[1]?.trim().toUpperCase() ?? "").filter((s) => /^[A-Z0-9&-]+$/.test(s) && !INDICES.has(s)))];
-  syms = { list, at: Date.now() };
-  return list;
-}
-
-async function candles(symbol: string): Promise<Candle[]> {
+async function candles(symbol: string, now: Date): Promise<Candle[]> {
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol + ".NS")}?interval=5m&range=1d`, { headers: { "User-Agent": UA } });
   if (!r.ok) return [];
   const j: any = await r.json();
@@ -24,7 +16,9 @@ async function candles(symbol: string): Promise<Candle[]> {
   const out: Candle[] = [];
   (res?.timestamp ?? []).forEach((time: number, i: number) => {
     const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
-    if ([o, h, l, c].every((v) => typeof v === "number")) out.push({ time: time + 19800, open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
+    if (isCurrentNseSession(time, now) && [o, h, l, c].every((v) => typeof v === "number")) {
+      out.push({ time: time + 19800, open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
+    }
   });
   return lastDay(out);
 }
@@ -45,18 +39,45 @@ function row(symbol: string, c: Candle[]): FnoRow | null {
   };
 }
 
-export async function fnoScan() {
-  if (cache && Date.now() - cache.at < 50_000) return cache.data;
-  const list = await fnoSymbols();
+async function freshFnoScan(): Promise<FnoScanResult> {
+  const startedAt = new Date();
+  if (!isNseMarketOpen(startedAt)) {
+    return { stocks: [], scanned: 0, total: 0, at: startedAt.toISOString(), error: scannerUnavailableMessage(startedAt) };
+  }
+  const { fnoSymbols } = await loadUniverse();
   const stocks: FnoRow[] = [];
-  let i = 0;
-  await Promise.all(Array.from({ length: 10 }, async () => {
-    while (i < list.length) {
-      const s = list[i++]!;
-      try { const r = row(s, await candles(s)); if (r) stocks.push(r); } catch { /* skip */ }
+  let index = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (index < fnoSymbols.length) {
+      const symbol = fnoSymbols[index];
+      index += 1;
+      if (!symbol) continue;
+      try {
+        const result = row(symbol, await candles(symbol, startedAt));
+        if (result) stocks.push(result);
+      } catch {
+        // A failed symbol is omitted rather than replaced with an earlier quote.
+      }
     }
   }));
-  const data = { stocks, scanned: stocks.length, total: list.length, at: new Date().toISOString() };
-  cache = { data, at: Date.now() };
-  return data;
+  const completedAt = new Date();
+  if (!isNseMarketOpen(completedAt)) {
+    return { stocks: [], scanned: 0, total: fnoSymbols.length, at: completedAt.toISOString(), error: scannerUnavailableMessage(completedAt) };
+  }
+  const error = stocks.length === 0
+    ? scannerUnavailableMessage(completedAt)
+    : stocks.length < fnoSymbols.length
+      ? `Fresh quotes received for ${stocks.length} of ${fnoSymbols.length} F&O stocks. Unavailable stocks are omitted.`
+      : null;
+  return { stocks, scanned: stocks.length, total: fnoSymbols.length, at: completedAt.toISOString(), error };
+}
+
+export async function fnoScan(): Promise<FnoScanResult> {
+  if (pendingScan) return pendingScan;
+  pendingScan = freshFnoScan();
+  try {
+    return await pendingScan;
+  } finally {
+    pendingScan = null;
+  }
 }

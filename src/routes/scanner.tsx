@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { runCashScan, getCandles } from "@/lib/scanner.functions";
 import { lastDay, latestSignal, mithunSignals, type Candle } from "@/lib/breakout";
@@ -53,10 +53,25 @@ function ScannerPage() {
   const [busy, setBusy] = useState(false);
   const [sigs, setSigs] = useState<Record<string, CashSignal | null>>({});
   const [sigLoading, setSigLoading] = useState(false);
+  const running = useRef(false);
 
-  const scan = async () => { setBusy(true); try { setRes(await scanFn({ data: { minUp, minTurnoverCr, minVolRatio } })); } finally { setBusy(false); } };
-  useEffect(() => { scan(); }, []);
-  useEffect(() => { if (!auto) return; const t = setInterval(scan, 60_000); return () => clearInterval(t); }, [auto, minUp, minTurnoverCr, minVolRatio]);
+  const scan = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setRes(null);
+    setSigs({});
+    try {
+      setRes(await scanFn({ data: { minUp, minTurnoverCr, minVolRatio } }));
+    } catch {
+      setRes({ rows: [], scanned: 0, fnoExcluded: 0, at: new Date().toISOString(), error: "Fresh live quotes are unavailable. No previous results are shown." });
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }, [minUp, minTurnoverCr, minVolRatio, scanFn]);
+  useEffect(() => { void scan(); }, [scan]);
+  useEffect(() => { if (!auto) return; const t = setInterval(() => void scan(), 60_000); return () => clearInterval(t); }, [auto, scan]);
   useEffect(() => {
     const syms = (res?.rows ?? []).slice(0, 60).map((r) => r.symbol);
     if (!syms.length) { setSigs({}); return; }

@@ -8,6 +8,6 @@ export type FnoRow = {
 
 export const runFnoScan = createServerFn({ method: "GET" }).handler(async () => {
   const { fnoScan } = await import("./fno.server");
-  try { return { ...(await fnoScan()), error: null as string | null }; }
-  catch (e) { console.error(e); return { stocks: [] as FnoRow[], scanned: 0, total: 0, at: new Date().toISOString(), error: "Market data abhi available nahi hai." }; }
+  try { return await fnoScan(); }
+  catch (e) { console.error("F&O scanner live quote request failed", e); return { stocks: [] as FnoRow[], scanned: 0, total: 0, at: new Date().toISOString(), error: "Fresh live quotes are unavailable. No previous results are shown." }; }
 });
