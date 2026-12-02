@@ -23,6 +23,7 @@ export type Database = {
           trade_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buy_cr?: number | null
           category: string
@@ -63,6 +64,7 @@ export type Database = {
           symbol: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           dii?: number | null
           dii_prev?: number | null
