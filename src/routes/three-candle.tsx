@@ -5,6 +5,7 @@ import { ScannerNav, istTime } from "@/components/scanners/ScannerNav";
 import { useFnoScan } from "@/components/scanners/useFnoScan";
 import type { FnoRow } from "@/lib/fno.functions";
 import type { MSignal } from "@/lib/breakout";
+import { formatNseSessionDate } from "@/lib/scanner-market";
 
 export const Route = createFileRoute("/three-candle")({
   head: () => ({
@@ -74,6 +75,7 @@ function Page() {
       <h1 className="text-2xl font-bold">3 Candle Scanner</h1>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         {data && <span>Scanned {data.scanned}/{data.total} · {new Date(data.at).toLocaleTimeString("en-IN")}</span>}
+        {data && !data.marketOpen && data.scanned > 0 && <span>Market closed · Session data {formatNseSessionDate(data.sessionDate)}</span>}
         <button onClick={scan} disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? "Scanning..." : "Scan now"}</button>
       </div>
       {data?.error && <p className="rounded-md border border-loss/50 bg-loss/10 p-3 text-sm">{data.error}</p>}

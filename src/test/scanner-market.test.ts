@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCurrentNseSession, isNseMarketOpen, scannerUnavailableMessage } from "@/lib/scanner-market";
+import { isCurrentNseSession, isDisplayableNseSession, isNseMarketOpen, nseDisplaySessionDate, scannerUnavailableMessage } from "@/lib/scanner-market";
 import { BUNDLED_NSE_FNO_SYMBOLS } from "@/lib/scanner-fno-universe";
 import { BUNDLED_NSE_EQUITY_SYMBOLS } from "@/lib/scanner-universe";
 import { partitionScannerUniverse } from "@/lib/scanner.server";
@@ -14,7 +14,20 @@ describe("NSE live scanner session", () => {
   it("does not show results outside weekday market hours", () => {
     expect(isNseMarketOpen(new Date("2026-12-02T03:44:00.000Z"))).toBe(false);
     expect(isNseMarketOpen(new Date("2026-12-05T05:00:00.000Z"))).toBe(false);
-    expect(scannerUnavailableMessage(new Date("2026-12-02T10:00:00.000Z"))).toContain("market is closed");
+    expect(scannerUnavailableMessage(new Date("2026-12-02T10:00:00.000Z"))).toContain("latest session");
+  });
+
+  it("keeps the same session's data displayable after the market closes", () => {
+    const afterClose = new Date("2026-12-02T10:00:00.000Z");
+    expect(nseDisplaySessionDate(afterClose)).toBe("2026-12-02");
+    expect(isDisplayableNseSession(Date.parse("2026-12-02T09:55:00.000Z") / 1000, afterClose)).toBe(true);
+    expect(isDisplayableNseSession(Date.parse("2026-12-01T10:00:00.000Z") / 1000, afterClose)).toBe(false);
+  });
+
+  it("uses the latest weekday session on weekends and before the next open", () => {
+    expect(nseDisplaySessionDate(new Date("2026-12-05T05:00:00.000Z"))).toBe("2026-12-04");
+    expect(nseDisplaySessionDate(new Date("2026-12-07T03:00:00.000Z"))).toBe("2026-12-04");
+    expect(isDisplayableNseSession(Date.parse("2026-12-04T09:55:00.000Z") / 1000, new Date("2026-12-05T05:00:00.000Z"))).toBe(true);
   });
 
   it("accepts only quotes from the current India trading date", () => {

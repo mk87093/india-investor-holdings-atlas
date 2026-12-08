@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { runFnoScan } from "@/lib/fno.functions";
+import { isNseMarketOpen, nseDisplaySessionDate, scannerUnavailableMessage } from "@/lib/scanner-market";
 
 export function useFnoScan() {
   const fn = useServerFn(runFnoScan);
@@ -15,7 +16,8 @@ export function useFnoScan() {
     try {
       setData(await fn());
     } catch {
-      setData({ stocks: [], scanned: 0, total: 0, at: new Date().toISOString(), error: "Fresh live quotes are unavailable. No previous results are shown." });
+      const now = new Date();
+      setData({ stocks: [], scanned: 0, total: 0, at: now.toISOString(), sessionDate: nseDisplaySessionDate(now), marketOpen: isNseMarketOpen(now), error: scannerUnavailableMessage(now) });
     } finally {
       running.current = false;
       setBusy(false);

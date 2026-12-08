@@ -7,6 +7,7 @@ import { useFnoScan } from "@/components/scanners/useFnoScan";
 import { useMemo } from "react";
 import { rankReversals } from "@/lib/reversal-layout";
 import { SCANNER_SECTOR_BY_SYMBOL } from "@/lib/scanner-sector-map";
+import { formatNseSessionDate } from "@/lib/scanner-market";
 
 export const Route = createFileRoute("/reversal")({
   head: () => ({
@@ -36,6 +37,7 @@ function Page() {
       </div>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         {data && <span>Scanned {data.scanned}/{data.total} · {new Date(data.at).toLocaleTimeString("en-IN")}</span>}
+        {data && !data.marketOpen && data.scanned > 0 && <span>Market closed · Session data {formatNseSessionDate(data.sessionDate)}</span>}
 
       </div>
       {data?.error && <p className="rounded-md border border-loss/50 bg-loss/10 p-3 text-sm">{data.error}</p>}

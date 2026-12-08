@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw } from "lucide-react";
 import { getMarketBreadth } from "@/lib/breadth.functions";
 import type { MarketBreadth as Breadth } from "@/lib/breadth";
+import { formatNseSessionDate } from "@/lib/scanner-market";
 import { Button } from "@/components/ui/button";
 
 function BreadthPanel({ title, data }: { title: string; data: Breadth | null | undefined }) {
@@ -30,7 +31,7 @@ export function MarketBreadth() {
   return (
     <div className="mb-5 border-y border-border py-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">NSE · vs previous close · Yahoo Finance (may be delayed)</p>
+        <p className="text-xs text-muted-foreground">NSE · vs previous close · Yahoo Finance (may be delayed){data && !data.error ? ` · ${data.marketOpen ? "Live session" : `Market closed · session data ${formatNseSessionDate(data.sessionDate)}`}` : ""}</p>
         <Button variant="ghost" size="sm" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh market breadth"><RefreshCw className={isFetching ? "animate-spin motion-reduce:animate-none" : ""} />{isFetching ? "Updating" : "Refresh"}</Button>
       </div>
       <div className="grid gap-5 md:grid-cols-2">

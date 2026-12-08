@@ -8,6 +8,7 @@ import { ScannerNav } from "@/components/scanners/ScannerNav";
 import { CashSignalTable, type CashSignal } from "@/components/scanners/CashSignalTable";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
+import { formatNseSessionDate } from "@/lib/scanner-market";
 
 export const Route = createFileRoute("/scanner")({
   head: () => ({
@@ -115,6 +116,7 @@ function ScannerPage() {
         <Button onClick={scan} disabled={busy}><RefreshCw className={busy ? "animate-spin motion-reduce:animate-none" : ""} />{busy ? "Scanning..." : "Scan now"}</Button>
       </section>
       {res?.error && <p className="mb-4 rounded-md border border-loss/50 bg-loss/10 p-3 text-sm">{res.error}</p>}
+      {res && !res.marketOpen && res.scanned > 0 && <p className="mb-3 text-xs text-muted-foreground">Market closed · Session data {formatNseSessionDate(res.sessionDate)}</p>}
       {res && <p className="mb-4 font-mono text-xs text-muted-foreground">{rows.length} matches · {withSig.length} breakout{sigLoading ? " (loading...)" : ""} · {res.scanned} cash stocks scanned · {res.fnoExcluded} F&O excluded · {new Date(res.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}
       {!res && <p className="text-sm text-muted-foreground">Scanning ~2,300 stocks...</p>}
       {res && (

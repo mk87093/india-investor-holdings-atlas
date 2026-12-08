@@ -2,7 +2,7 @@ import { fetchQuotesRaw } from "./yahoo.server";
 import type { ScanRow } from "./scanner.functions";
 import { BUNDLED_NSE_EQUITY_SYMBOLS } from "./scanner-universe";
 import { BUNDLED_NSE_FNO_SYMBOLS } from "./scanner-fno-universe";
-import { isCurrentNseSession } from "./scanner-market";
+import { isDisplayableNseSession } from "./scanner-market";
 
 const NSE_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 type Universe = { symbols: string[]; fnoSymbols: string[]; fnoCount: number; at: number };
@@ -107,7 +107,7 @@ export async function quoteBatch(symbols: string[]): Promise<ScanRow[]> {
 export function scanRows(res: any[], now = new Date()): ScanRow[] {
   const out: ScanRow[] = [];
   for (const q of res) {
-    if (!isCurrentNseSession(Number(q.regularMarketTime), now)) continue;
+    if (!isDisplayableNseSession(Number(q.regularMarketTime), now)) continue;
     const price = q.regularMarketPrice, open = q.regularMarketOpen, vol = q.regularMarketVolume;
     const avg = q.averageDailyVolume10Day || q.averageDailyVolume3Month;
     if (!price || !open || !vol || !avg) continue;
