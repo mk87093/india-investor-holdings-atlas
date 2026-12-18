@@ -119,7 +119,22 @@ export function scanRows(res: any[], now = new Date()): ScanRow[] {
       changePct: q.regularMarketChangePercent ?? 0,
       volume: vol, avgVolume: avg, volRatio: vol / avg,
       turnoverCr: (price * vol) / 1e7,
+      dayLow: typeof q.regularMarketDayLow === "number" && q.regularMarketDayLow > 0 ? q.regularMarketDayLow : null,
+      dayHigh: typeof q.regularMarketDayHigh === "number" && q.regularMarketDayHigh > 0 ? q.regularMarketDayHigh : null,
+      lowToUpPct: typeof q.regularMarketDayLow === "number" && q.regularMarketDayLow > 0 ? ((price - q.regularMarketDayLow) / q.regularMarketDayLow) * 100 : null,
+      highToDownPct: typeof q.regularMarketDayHigh === "number" && q.regularMarketDayHigh > 0 ? ((q.regularMarketDayHigh - price) / q.regularMarketDayHigh) * 100 : null,
     });
   }
   return out;
+}
+
+export function filterCashRangeRows(rows: ScanRow[], minLowToUpPct: number, minHighToDownPct: number) {
+  return {
+    lowToUp: rows
+      .filter((row) => row.lowToUpPct !== null && row.lowToUpPct >= minLowToUpPct)
+      .sort((a, b) => (b.lowToUpPct ?? 0) - (a.lowToUpPct ?? 0)),
+    highToDown: rows
+      .filter((row) => row.highToDownPct !== null && row.highToDownPct >= minHighToDownPct)
+      .sort((a, b) => (b.highToDownPct ?? 0) - (a.highToDownPct ?? 0)),
+  };
 }

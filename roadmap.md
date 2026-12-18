@@ -15,3 +15,4 @@
 - [x] Add market news with Indian, global, commodity, crypto, RBI and Fed sections and reliable sources
 - [x] Verify live news, category/source filters, refresh and navigation
 - [x] Make Reversal, 3 Candle and Cash scanners independent of the database; show fresh current-session quotes while open, and the clearly dated latest completed session after hours
+- [ ] Add cash-only Low-to-Up and High-to-Down percentage thresholds with 5-minute charts; verify calculations and page

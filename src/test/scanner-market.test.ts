@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isCurrentNseSession, isDisplayableNseSession, isNseMarketOpen, nseDisplaySessionDate, scannerUnavailableMessage } from "@/lib/scanner-market";
 import { BUNDLED_NSE_FNO_SYMBOLS } from "@/lib/scanner-fno-universe";
 import { BUNDLED_NSE_EQUITY_SYMBOLS } from "@/lib/scanner-universe";
-import { partitionScannerUniverse } from "@/lib/scanner.server";
+import { filterCashRangeRows, partitionScannerUniverse, scanRows } from "@/lib/scanner.server";
 
 describe("NSE live scanner session", () => {
   it("opens from 09:15 until 15:30 IST on weekdays", () => {
@@ -42,5 +42,29 @@ describe("NSE live scanner session", () => {
     expect(BUNDLED_NSE_FNO_SYMBOLS).toHaveLength(218);
     const universe = partitionScannerUniverse(["CASH", "FNO"], ["FNO", "NEWFNO"]);
     expect(universe).toEqual({ symbols: ["CASH"], fnoSymbols: ["FNO", "NEWFNO"], fnoCount: 2 });
+  });
+
+  it("includes cash stocks at or above the manual Low-to-Up percentage", () => {
+    const now = new Date("2026-12-18T10:00:00.000Z");
+    const quote = (symbol: string, price: number) => ({
+      symbol: `${symbol}.NS`, regularMarketTime: Date.parse("2026-12-18T09:55:00.000Z") / 1000,
+      regularMarketPrice: price, regularMarketOpen: 100, regularMarketVolume: 1000,
+      averageDailyVolume10Day: 1000, regularMarketDayLow: 100, regularMarketDayHigh: 110,
+    });
+    const rows = scanRows([quote("TWO", 102), quote("THREE", 103), quote("BELOW", 101.9)], now);
+    expect(filterCashRangeRows(rows, 2, 50).lowToUp.map((row) => row.symbol)).toEqual(["THREE", "TWO"]);
+    expect(rows.find((row) => row.symbol === "TWO")?.lowToUpPct).toBe(2);
+  });
+
+  it("includes cash stocks at or above the manual High-to-Down percentage", () => {
+    const now = new Date("2026-12-18T10:00:00.000Z");
+    const quote = (symbol: string, price: number) => ({
+      symbol: `${symbol}.NS`, regularMarketTime: Date.parse("2026-12-18T09:55:00.000Z") / 1000,
+      regularMarketPrice: price, regularMarketOpen: 100, regularMarketVolume: 1000,
+      averageDailyVolume10Day: 1000, regularMarketDayLow: 90, regularMarketDayHigh: 100,
+    });
+    const rows = scanRows([quote("TWO", 98), quote("THREE", 97), quote("BELOW", 98.1)], now);
+    expect(filterCashRangeRows(rows, 50, 2).highToDown.map((row) => row.symbol)).toEqual(["THREE", "TWO"]);
+    expect(rows.find((row) => row.symbol === "THREE")?.highToDownPct).toBe(3);
   });
 });
